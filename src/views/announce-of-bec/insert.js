@@ -1,0 +1,383 @@
+import React from "react";
+import { Link, NavLink } from "react-router-dom";
+import Swal from "sweetalert2";
+import {
+  Card,
+  Dropdown,
+  Button,
+  InputText,
+  DataTable,
+  Column,
+  MultiSelect,
+  Dialog,
+  InputTextarea,
+} from "primereact";
+import Breadcrumbs from "@mui/material/Breadcrumbs";
+import Typography from "@mui/material/Typography";
+import NavigateNextIcon from "@mui/icons-material/NavigateNext";
+import dateFormat from "../../utils/date-format";
+import {
+  AnnounceOfBecModel,
+  SchoolModel,
+  SchoolGroupModel,
+} from "../../models/base";
+import { UploadModel } from "../../models/upload";
+import { Col, FormGroup, Input, Row } from "reactstrap";
+const announce_of_bec_model = new AnnounceOfBecModel();
+const school_model = new SchoolModel();
+const school_group_model = new SchoolGroupModel();
+const upload_model = new UploadModel();
+let user_local = localStorage.getItem("session-user");
+const { username } = JSON.parse(user_local);
+class InsertComponent extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = {
+      loading: true,
+      pagination: {
+        current: 1,
+        pageSize: 15,
+      },
+      schoolData: [],
+    };
+  }
+
+  async componentDidMount() {
+    this._fetchData();
+  }
+  _fetchData = (params = { pagination: this.state.pagination }) =>
+    this.setState({ loading: true }, async () => {
+      let schoolData = await school_model.getSchoolBy();
+      if(schoolData.data.length == 1){
+        let schoolCheck = await school_model.getSchoolById({
+          school_table_uuid: schoolData.data[0].school_table_uuid,
+        });
+        let schoolGroupData = await school_group_model.getSchoolGroupById({
+          school_group_table_uuid: schoolCheck.data[0].school_group_table_uuid,
+        });
+        const { school_group_name } = schoolGroupData.data[0];
+        this.setState({
+          school_group_name,
+        });
+
+      }
+      this.setState({
+        schoolData: schoolData.data,
+        school_table_uuid: (schoolData.data.length == 1 ? schoolData.data[0].school_table_uuid : ""),
+      });
+    });
+
+  _onSubmit = (e) => {
+    e.preventDefault();
+    const announce_of_becObject = {
+      announce_year: this.state.announce_year,
+      file: this.state.file,
+      file_type: this.state.file_type,
+      file_name: this.state.file_name,
+      description: this.state.description,
+      school_table_uuid: this.state.school_table_uuid,
+      create_by: username,
+    };
+    Swal.fire({
+      title: "คุณแน่ใจหรือไม่ ?",
+      text: "ยืนยันเพิ่มรายการนี้",
+      icon: "warning",
+      showCancelButton: true,
+    }).then(
+      ({ value }) => {
+        value &&
+        this.setState({ loading: false }, async () => {
+          const res = await announce_of_bec_model.insertAnnounceOfBec(
+            announce_of_becObject
+          );
+          const res_upload = await upload_model.insertUpload(
+            this.state.file,
+          );
+          if (res.require) {
+            Swal.fire({
+              title: "เพิ่มรายการแล้ว !",
+              text: "",
+              icon: "success",
+              showConfirmButton: false,
+              timer: 2000,
+            }).then((v) => {
+              this.props.history.goBack();
+              this._fetchData();
+            })
+          } else {
+            this.setState(
+              {
+                loading: false,
+              },
+              () => {
+                Swal.fire({
+                  title: "เกิดข้อผิดพลาด !",
+                  text: "ไม่สามารถดำเนินการได้ !",
+                  icon: "error",
+                });
+              }
+            );
+          }
+        })}
+    );
+  };
+
+  checkSchoolGroup = (e) => {
+    this.setState({ loading: true }, async () => {
+      let schoolCheck = await school_model.getSchoolById({
+        school_table_uuid: e,
+      });
+      let schoolGroupData = await school_group_model.getSchoolGroupById({
+        school_group_table_uuid: schoolCheck.data[0].school_group_table_uuid,
+      });
+      const { school_group_name } = schoolGroupData.data[0];
+      this.setState({
+        school_group_name,
+      });
+    });
+  };
+
+  handleFileUpload = (event) => {
+    if(event.target.files[0]){
+      const files = event.target.files[0];
+      const formdata = new FormData();
+      const newName = Date.now()+'-'+files.name
+      formdata.append("file", files, encodeURIComponent(newName)); //ชื่อไฟล์ เข้ารหัส
+      this.setState({
+        file_name: newName,
+        file_type: files.type,
+        file: formdata,
+      });
+    }else{
+      this.setState({
+        file_name: "",
+        file_type: "",
+        file: "",
+      });
+    }
+  };
+
+  render() {
+    return (
+      <>
+        <Breadcrumbs
+          separator={<NavigateNextIcon fontSize="small" />}
+          aria-label="breadcrumb"
+        >
+          <Link
+            style={{ textDecoration: "none", color: "rgba(0, 0, 0, 0.6)" }}
+            to="/"
+          >
+            หน้าหลัก
+          </Link>
+          <Link
+            style={{ textDecoration: "none", color: "rgba(0, 0, 0, 0.6)" }}
+            to="/announce-of-bec"
+          >
+            ประกาศแต่งตั้งคณะกรรมการสถานศึกษาขั้นฐาน
+          </Link>
+          <Typography component="div" style={{ fontWeight: "bold" }}>
+            เพิ่มประกาศแต่งตั้งคณะกรรมการสถานศึกษาขั้นฐาน
+          </Typography>
+        </Breadcrumbs>
+        <form onSubmit={this._onSubmit}>
+          <Card
+            title={"ประกาศแต่งตั้งคณะกรรมการสถานศึกษาขั้นฐานขั้น"}
+            className={"shadow-3"}
+          >
+            <Row>
+              <Col md={12}>
+                <Row>
+                  <Col md={3}>
+                    <FormGroup>
+                      <label
+                        htmlFor="locale-user"
+                        className="font-bold block mb-2"
+                      >
+                        โรงเรียน <span style={{ color: "red" }}>*</span>
+                      </label>
+                      <Dropdown
+                        style={{ height: "2.5rem" }}
+                        className={"p-inputtext-sm col-12 p-0"}
+                        value={this.state.school_table_uuid}
+                        options={this.state.schoolData}
+                        onChange={(e) => {
+                          this.setState({ school_table_uuid: e.target.value });
+                          this.checkSchoolGroup(e.target.value);
+                        }}
+                        optionLabel="school_name"
+                        optionValue="school_table_uuid"
+                        placeholder="เลือกโรงเรียน"
+                        //showClear
+                        filter
+                        required
+                        disabled={this.state.schoolData.length == 1}
+                      />
+                    </FormGroup>
+                  </Col>
+                  <Col md={3}>
+                    <FormGroup>
+                      <label
+                        htmlFor="locale-user"
+                        className="font-bold block mb-2"
+                      >
+                        กลุ่มโรงเรียน <span style={{ color: "red" }}>*</span>
+                      </label>
+                      <InputText
+                        type="text"
+                        style={{ height: "2.5rem" }}
+                        className={"p-inputtext-sm col-12"}
+                        value={this.state.school_group_name || ""}
+                        onChange={(e) =>
+                          this.setState({
+                            school_group_table_uuid: e.target.value,
+                          })
+                        }
+                        disabled
+                      />
+                    </FormGroup>
+                  </Col>
+                  <Col md={3}>
+                    <FormGroup>
+                      <label
+                        htmlFor="locale-user"
+                        className="font-bold block mb-2"
+                      >
+                        ปีที่ประกาศ <span style={{ color: "red" }}>*</span>
+                      </label>
+                      <InputText
+                        type="text"
+                        style={{ height: "2.5rem" }}
+                        className={"p-inputtext-sm col-12"}
+                        value={this.state.announce_year || ""}
+                        onChange={(e) =>
+                          this.setState({ announce_year: e.target.value })
+                        }
+                        required
+                      />
+                    </FormGroup>
+                  </Col>
+                  <Col md={3}>
+                    <FormGroup>
+                      <label
+                        htmlFor="locale-user"
+                        className="font-bold block mb-2"
+                      >
+                        ประเภทไฟล์ที่เก็บ
+                      </label>
+                      <InputText
+                        type="text"
+                        style={{ height: "2.5rem" }}
+                        className={"p-inputtext-sm col-12"}
+                        value={this.state.file_type || ""}
+                        onChange={(e) =>
+                          this.setState({ file_type: e.target.value })
+                        }
+                        disabled
+                      />
+                    </FormGroup>
+                  </Col>
+                </Row>
+              </Col>
+              <Col md={12}>
+                <Row>
+                  <Col md={6}>
+                    <FormGroup>
+                      <label
+                        htmlFor="locale-user"
+                        className="font-bold block mb-2"
+                      >
+                        ชื่อไฟล์
+                      </label>
+                      <InputText
+                        type="text"
+                        style={{ height: "2.5rem" }}
+                        className={"p-inputtext-sm col-12"}
+                        value={this.state.file_name || ""}
+                        onChange={(e) =>
+                          this.setState({ file_name: e.target.value })
+                        }
+                        disabled
+                      />
+                    </FormGroup>
+                  </Col>
+                  <Col md={6}>
+                    <FormGroup>
+                      <label
+                        htmlFor="locale-user"
+                        className="font-bold block mb-2"
+                      >
+                        อัพโหลด
+                      </label>
+                      <div className="card flex justify-content-center">
+                        <input
+                          style={{ height: "2.5rem", padding: ".3rem" }}
+                          type="file"
+                          id="myFile"
+                          name="filename"
+                          accept="application/pdf,.csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel"
+                          onChange={(e) => {
+                            this.handleFileUpload(e);
+                          }}
+                        />
+                      </div>
+                    </FormGroup>
+                  </Col>
+                </Row>
+              </Col>
+              <Col md={12}>
+                <Row>
+                  <Col md={6}>
+                    <FormGroup>
+                      <label
+                        htmlFor="locale-user"
+                        className="font-bold block mb-2"
+                      >
+                        รายละเอียด
+                      </label>
+                      <div className="card flex justify-content-center">
+                        <InputTextarea
+                          type="text"
+                          rows={5}
+                          cols={30}
+                          value={this.state.description || ""}
+                          onChange={(e) =>
+                            this.setState({ description: e.target.value })
+                          }
+                        />
+                      </div>
+                    </FormGroup>
+                  </Col>
+                </Row>
+              </Col>
+            </Row>
+          </Card>
+          <div
+            style={{
+              display: "flex",
+              marginTop: "2rem",
+              justifyContent: "end",
+            }}
+          >
+            <Button
+              type="submit"
+              severity="success"
+              className={"m-1"}
+              label="บันทึก"
+            />
+            <Link to="/announce-of-bec">
+              <Button
+                type=""
+                severity="danger"
+                className={"m-1"}
+                label="ยกเลิก"
+              />
+            </Link>
+          </div>
+        </form>
+      </>
+    );
+  }
+}
+
+export default InsertComponent;

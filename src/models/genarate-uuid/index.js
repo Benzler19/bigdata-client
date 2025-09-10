@@ -1,0 +1,1 @@
+export { default as GenarateUUIDModel} from './genarate-uuid.model'
